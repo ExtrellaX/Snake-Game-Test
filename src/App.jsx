@@ -158,7 +158,7 @@ export default function SnakeGame() {
     background: "#0c0c0c",
     color: "#e4e4e7",
     userSelect: "none",
-    padding: "20px",
+    padding: "20px 16px",
     boxSizing: "border-box",
   };
 
@@ -286,19 +286,24 @@ export default function SnakeGame() {
 
       <div style={{
         display: "flex", alignItems: "center", justifyContent: "space-between",
-        width: W, marginBottom: "12px",
+        width: "100%", maxWidth: W, marginBottom: "12px", padding: "0 4px",
       }}>
-        <div style={{ fontSize: "14px", fontWeight: 700, color: "#a3e635" }}>
+        <div style={{ fontSize: "14px", fontWeight: 700, color: "#a3e635", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "120px" }}>
           {playerName}
         </div>
-        <div style={{ display: "flex", gap: "20px", fontSize: "12px", letterSpacing: "2px", color: "#71717a" }}>
+        <div style={{ display: "flex", gap: "16px", fontSize: "12px", letterSpacing: "2px", color: "#71717a" }}>
           <span>SCORE <span style={{ color: flash ? "#facc15" : "#a3e635", fontWeight: 700, transition: "color .15s" }}>{score}</span></span>
           <span>BEST <span style={{ color: "#22d3ee", fontWeight: 700 }}>{best}</span></span>
         </div>
       </div>
 
-      <div style={{ position: "relative", borderRadius: "8px", overflow: "hidden", boxShadow: "0 0 40px rgba(163,230,53,0.08)" }}>
-        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ display: "block", background: "#141414" }}>
+      <div style={{
+        position: "relative", borderRadius: "10px", overflow: "hidden",
+        boxShadow: "0 0 40px rgba(163,230,53,0.08)",
+        border: "1px solid #1e1e1e",
+        width: "100%", maxWidth: W,
+      }}>
+        <svg width="100%" viewBox={`0 0 ${W} ${H}`} style={{ display: "block", background: "#141414" }}>
           {Array.from({ length: COLS + 1 }, (_, i) =>
             Array.from({ length: ROWS + 1 }, (_, j) => (
               <circle key={`${i}-${j}`} cx={i * CELL} cy={j * CELL} r={0.6} fill="#222" />
@@ -367,20 +372,79 @@ export default function SnakeGame() {
 }
 
 function DPad({ onDir }) {
-  const s = {
-    width: "68px", height: "68px", display: "flex", alignItems: "center", justifyContent: "center",
-    background: "#1c1c1e", border: "1px solid #2a2a2e", borderRadius: "14px", fontSize: "24px",
-    color: "#71717a", cursor: "pointer", WebkitTapHighlightColor: "transparent", transition: "all .1s",
+  const SIZE = 180;
+  const C = SIZE / 2;
+  const R = SIZE / 2;
+  const IR = 28; // inner circle radius
+  const [active, setActive] = useState(null);
+
+  const vibrate = () => {
+    try { navigator.vibrate && navigator.vibrate(25); } catch {}
   };
-  const hover = (e) => { e.currentTarget.style.background = "#2a2a2e"; e.currentTarget.style.color = "#a3e635"; };
-  const leave = (e) => { e.currentTarget.style.background = "#1c1c1e"; e.currentTarget.style.color = "#71717a"; };
+
+  const handlePress = (dir) => {
+    vibrate();
+    setActive(dir);
+    onDir(dir);
+    setTimeout(() => setActive(null), 120);
+  };
+
+  // SVG pie slice path: from inner radius to outer radius
+  const slice = (startAngle, endAngle) => {
+    const toRad = (a) => (a - 90) * Math.PI / 180;
+    const x1o = C + R * Math.cos(toRad(startAngle));
+    const y1o = C + R * Math.sin(toRad(startAngle));
+    const x2o = C + R * Math.cos(toRad(endAngle));
+    const y2o = C + R * Math.sin(toRad(endAngle));
+    const x1i = C + IR * Math.cos(toRad(startAngle));
+    const y1i = C + IR * Math.sin(toRad(startAngle));
+    const x2i = C + IR * Math.cos(toRad(endAngle));
+    const y2i = C + IR * Math.sin(toRad(endAngle));
+    return `M${x1i},${y1i} L${x1o},${y1o} A${R},${R} 0 0,1 ${x2o},${y2o} L${x2i},${y2i} A${IR},${IR} 0 0,0 ${x1i},${y1i}Z`;
+  };
+
+  const dirs = [
+    { key: "ArrowUp",    startAngle: -45,  endAngle: 45,   label: "▲", lx: C, ly: C - R * 0.58 },
+    { key: "ArrowRight", startAngle: 45,   endAngle: 135,  label: "▶", lx: C + R * 0.58, ly: C },
+    { key: "ArrowDown",  startAngle: 135,  endAngle: 225,  label: "▼", lx: C, ly: C + R * 0.58 },
+    { key: "ArrowLeft",  startAngle: 225,  endAngle: 315,  label: "◀", lx: C - R * 0.58, ly: C },
+  ];
+
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 68px)", gridTemplateRows: "repeat(3, 68px)", gap: "6px" }}>
-      <div /><div style={s} onPointerDown={() => onDir("ArrowUp")} onPointerEnter={hover} onPointerLeave={leave}>▲</div><div />
-      <div style={s} onPointerDown={() => onDir("ArrowLeft")} onPointerEnter={hover} onPointerLeave={leave}>◀</div><div />
-      <div style={s} onPointerDown={() => onDir("ArrowRight")} onPointerEnter={hover} onPointerLeave={leave}>▶</div>
-      <div /><div style={s} onPointerDown={() => onDir("ArrowDown")} onPointerEnter={hover} onPointerLeave={leave}>▼</div><div />
-    </div>
+    <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`}
+      style={{ display: "block", WebkitTapHighlightColor: "transparent", touchAction: "none" }}>
+      {/* Outer shadow circle */}
+      <circle cx={C} cy={C} r={R - 1} fill="none" stroke="#1a1a1a" strokeWidth="2" />
+
+      {dirs.map(({ key, startAngle, endAngle, label, lx, ly }) => (
+        <g key={key}
+          onPointerDown={(e) => { e.preventDefault(); handlePress(key); }}
+          style={{ cursor: "pointer" }}
+        >
+          <path
+            d={slice(startAngle, endAngle)}
+            fill={active === key ? "#2a2a2e" : "#161618"}
+            stroke="#222"
+            strokeWidth="1"
+            style={{ transition: "fill 0.1s" }}
+          />
+          <text
+            x={lx} y={ly}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fill={active === key ? "#a3e635" : "#555"}
+            fontSize="22"
+            fontFamily="sans-serif"
+            pointerEvents="none"
+            style={{ transition: "fill 0.1s" }}
+          >{label}</text>
+        </g>
+      ))}
+
+      {/* Center circle */}
+      <circle cx={C} cy={C} r={IR} fill="#111" stroke="#222" strokeWidth="1" />
+      <circle cx={C} cy={C} r={4} fill="#2a2a2e" />
+    </svg>
   );
 }
 
